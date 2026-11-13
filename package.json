@@ -1,0 +1,13 @@
+{
+  "name": "ruledout",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 migrations apply ruledout --local",
+    "db:remote": "wrangler d1 migrations apply ruledout --remote",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

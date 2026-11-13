@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Must match the name of the Worker you already created in Cloudflare.
+  "name": "ruledout",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-12",
+  "assets": {
+    "directory": "./site",
+    "binding": "ASSETS",
+    // Static files are served directly; only /api/* runs the Worker code.
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ruledout",
+      "database_id": "352a8e0a-3614-4ecc-a474-5f65a40abd51"
+    }
+  ]
+}

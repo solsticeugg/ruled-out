@@ -1,0 +1,1418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ruled Out: test words, find the rule</title>
+<meta name="description" content="A daily word puzzle. Each day has one secret rule about spelling. Test words against it, then pass the exam to prove you found it.">
+<meta name="theme-color" content="#f5f3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161614" media="(prefers-color-scheme: dark)">
+<!-- Social preview. Link-preview bots need ABSOLUTE urls: replace ruledout.pages.dev with
+     your real address after the first deploy (and again when you move to your own domain). -->
+<meta property="og:title" content="Ruled Out: test words, find the rule">
+<meta property="og:description" content="One secret spelling rule a day. How few tests do you need to find it?">
+<meta property="og:url" content="https://ruledout.ruledoutsupport.workers.dev/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://ruledout.ruledoutsupport.workers.dev/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 32'%3E%3Crect x='6' y='2' width='12' height='28' rx='2' fill='%23fbfaf7' stroke='%231b1b19' stroke-width='1.6'/%3E%3Cpath d='M6 18h12v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z' fill='%231f6f5c'/%3E%3C/svg%3E">
+
+<style>
+/* =====================================================================
+   DESIGN TOKENS
+   One accent (green) for actions and passing words. Brick red appears only
+   where it carries meaning: failing words and "Out" in the wordmark.
+   System fonts only, so no third-party font requests.
+   Dark mode follows the OS unless the player picks one (data-theme on <html>).
+   ===================================================================== */
+:root{
+  --bg:#f5f3ee;        /* page */
+  --surface:#fbfaf7;   /* strips, inputs, dialogs */
+  --sunken:#ebe8e0;    /* quiet fills: bars, empty meter */
+  --ink:#1b1b19;       /* primary text */
+  --ink-2:#5b5952;     /* secondary text */
+  --line:#d9d5ca;      /* hairlines */
+  --accent:#1f6f5c;    /* actions, pass */
+  --on-accent:#ffffff;
+  --fail:#b4442f;      /* fail, "Out" */
+  --on-fail:#ffffff;
+  --focus:#1f6f5c;
+
+  --font-sans:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif:ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono:ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --t-xs:12px; --t-sm:14px; --t-base:16px; --t-lg:19px; --t-xl:24px; --t-2xl:34px; --t-3xl:48px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --r-sm:4px; --r-md:8px;
+  --measure:560px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#161614; --surface:#1e1e1b; --sunken:#2a2925; --ink:#ecebe6; --ink-2:#a9a79f; --line:#36352f;
+    --accent:#62b89f; --on-accent:#0d1f1a; --fail:#e58a73; --on-fail:#2a0f08; --focus:#62b89f;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#161614; --surface:#1e1e1b; --sunken:#2a2925; --ink:#ecebe6; --ink-2:#a9a79f; --line:#36352f;
+  --accent:#62b89f; --on-accent:#0d1f1a; --fail:#e58a73; --on-fail:#2a0f08; --focus:#62b89f;
+  color-scheme:dark;
+}
+
+/* =====================================================================
+   BASE
+   ===================================================================== */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  min-height:100vh; min-height:100dvh; background:var(--bg); color:var(--ink);
+  font-family:var(--font-sans); font-size:var(--t-base); line-height:1.5;
+  -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+}
+button{font:inherit; color:inherit; cursor:pointer}
+button:disabled{cursor:not-allowed}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--focus); outline-offset:2px}
+[hidden]{display:none !important}
+.visually-hidden{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+
+/* =====================================================================
+   HEADER + MENU
+   ===================================================================== */
+.site-header{position:sticky; top:0; z-index:10; background:var(--bg); border-bottom:1px solid var(--line)}
+.bar{
+  max-width:960px; margin:0 auto; height:56px; padding:0 var(--s4);
+  padding-top:env(safe-area-inset-top);
+  display:flex; align-items:center; justify-content:space-between; gap:var(--s4);
+}
+.wordmark{
+  font-family:var(--font-serif); font-weight:700; font-size:22px; letter-spacing:-.01em;
+  color:var(--ink); text-decoration:none; white-space:nowrap;
+}
+.wordmark span{color:var(--fail)}
+.nav{display:flex; gap:var(--s1)}
+.nav button{
+  background:none; border:0; padding:var(--s2) var(--s3); border-radius:var(--r-sm);
+  font-size:var(--t-sm); color:var(--ink-2);
+}
+.nav button:hover{color:var(--ink)}
+.menu-btn{
+  display:none; background:none; border:1px solid var(--line); border-radius:var(--r-sm);
+  padding:6px var(--s3); font-size:var(--t-sm);
+}
+@media (max-width:719px){
+  .menu-btn{display:block}
+  .nav{
+    display:none; position:absolute; left:0; right:0; top:100%;
+    flex-direction:column; gap:0; padding:var(--s2) var(--s4) var(--s4);
+    background:var(--bg); border-bottom:1px solid var(--line);
+  }
+  .nav.open{display:flex}
+  .nav button{text-align:left; padding:var(--s3) 0; font-size:var(--t-base); color:var(--ink); border-bottom:1px solid var(--line); border-radius:0}
+  .nav button:last-child{border-bottom:0}
+}
+
+/* =====================================================================
+   GAME LAYOUT
+   ===================================================================== */
+.wrap{max-width:var(--measure); margin:0 auto; padding:var(--s6) var(--s4) var(--s7)}
+.puzzle-head{display:flex; align-items:flex-end; justify-content:space-between; gap:var(--s4); flex-wrap:wrap; margin-bottom:var(--s6)}
+.eyebrow{margin:0 0 var(--s1); font-size:var(--t-sm); color:var(--ink-2)}
+.puzzle-title{margin:0; font-family:var(--font-serif); font-weight:600; font-size:var(--t-3xl); line-height:1; letter-spacing:-.02em}
+.puzzle-date{margin:var(--s2) 0 0; font-size:var(--t-sm); color:var(--ink-2)}
+.meter{display:flex; gap:3px; justify-content:flex-end}
+.meter i{display:block; width:10px; height:28px; border-radius:2px; background:var(--sunken); transition:background .3s}
+.meter i.pass{background:var(--accent)}
+.meter i.fail{background:var(--fail)}
+.meter i.burn{background:var(--ink-2); opacity:.45}
+.meter-label{margin:var(--s2) 0 0; font-size:var(--t-xs); color:var(--ink-2); text-align:right; white-space:nowrap}
+
+.banner{
+  display:flex; align-items:center; justify-content:space-between; gap:var(--s3); flex-wrap:wrap;
+  padding:var(--s3) var(--s4); margin-bottom:var(--s5);
+  border:1px solid var(--line); border-radius:var(--r-sm); font-size:var(--t-sm);
+}
+.banner .btns{display:flex; gap:var(--s2)}
+
+.sec{
+  display:flex; justify-content:space-between; align-items:baseline;
+  margin:var(--s6) 0 var(--s3); font-size:var(--t-sm); font-weight:600; color:var(--ink);
+}
+.sec span + span{font-weight:400; color:var(--ink-2)}
+#lab > .sec:first-child{margin-top:0}
+
+/* =====================================================================
+   STRIPS: the product. A word on the left, the result on the right.
+   ===================================================================== */
+.strips{display:flex; flex-direction:column; gap:var(--s2)}
+.strip{
+  --dye:var(--ink-2); --on-dye:#fff;
+  display:grid; grid-template-columns:44px 1fr 84px; min-height:52px;
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--r-sm); overflow:hidden;
+}
+.strip.is-pass{--dye:var(--accent); --on-dye:var(--on-accent)}
+.strip.is-fail{--dye:var(--fail); --on-dye:var(--on-fail)}
+.strip-no{display:grid; place-items:center; font-family:var(--font-mono); font-size:11px; color:var(--ink-2); border-right:1px solid var(--line)}
+.strip-word{display:flex; align-items:center; padding:0 var(--s4); font-family:var(--font-mono); font-weight:600; font-size:17px; letter-spacing:.12em; overflow-wrap:anywhere}
+.strip-dye{position:relative; display:grid; place-items:center}
+.strip-dye::before{content:''; position:absolute; inset:0; background:var(--dye)}
+.strip-label{position:relative; font-size:var(--t-xs); font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--on-dye)}
+.strip.kind-ref .strip-no,.strip.kind-bonus .strip-no,.strip.kind-graded .strip-no{font-size:10px; letter-spacing:.04em}
+/* new result: colour fills in from the right, then the label appears */
+.strip.is-new .strip-dye::before{animation:soak .55s cubic-bezier(.3,.7,.2,1) both}
+.strip.is-new .strip-label{animation:fade .2s .45s both}
+@keyframes soak{from{clip-path:inset(0 0 0 100%)} to{clip-path:inset(0 0 0 0)}}
+@keyframes fade{from{opacity:0}}
+.strip.wave{animation:lift .5s ease both; animation-delay:calc(var(--i,0) * 50ms)}
+@keyframes lift{40%{transform:translateY(-4px)}}
+
+.empty{margin:0; padding:var(--s5) var(--s4); text-align:center; font-size:var(--t-sm); color:var(--ink-2); border:1px dashed var(--line); border-radius:var(--r-sm)}
+
+/* Clues: family (always), plus hints */
+.notes{margin-top:var(--s4); padding:var(--s3) var(--s4); border:1px solid var(--line); border-radius:var(--r-sm); font-size:var(--t-sm)}
+.notes p{margin:0}
+.notes p + p{margin-top:var(--s2); padding-top:var(--s2); border-top:1px solid var(--line)}
+.notes b{display:inline-block; min-width:64px; font-weight:600}
+.fam-note{color:var(--ink-2)}
+
+/* =====================================================================
+   CONTROLS
+   ===================================================================== */
+.dip{display:flex; gap:var(--s2); margin-top:var(--s5)}
+.dip input{
+  flex:1; min-width:0; height:52px; padding:0 var(--s4);
+  font-family:var(--font-mono); font-weight:600; font-size:17px; letter-spacing:.12em; text-transform:uppercase;
+  color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:var(--r-sm);
+}
+.dip input::placeholder{font-family:var(--font-sans); font-weight:400; letter-spacing:0; text-transform:none; color:var(--ink-2)}
+.dip input:focus{outline:2px solid var(--focus); outline-offset:-1px}
+.dip input:disabled{opacity:.6}
+.field-help{margin:var(--s2) 0 0; font-size:var(--t-xs); color:var(--ink-2)}
+.shake{animation:shake .3s}
+@keyframes shake{25%,75%{transform:translateX(-4px)} 50%{transform:translateX(4px)}}
+
+.btn{
+  height:44px; padding:0 var(--s4); border-radius:var(--r-sm); border:1px solid var(--line);
+  background:transparent; color:var(--ink); font-size:15px; font-weight:600;
+  display:inline-flex; align-items:center; justify-content:center; gap:var(--s2); text-decoration:none;
+}
+.btn:disabled{opacity:.45}
+.btn.primary{background:var(--ink); border-color:var(--ink); color:var(--bg)}
+.btn.accent{background:var(--accent); border-color:var(--accent); color:var(--on-accent)}
+.btn.ghost{background:transparent}
+.btn.small{height:34px; padding:0 var(--s3); font-size:13px}
+.btn.big{height:50px; width:100%; font-size:var(--t-base)}
+.dip .btn{height:52px; min-width:84px}
+.actions{display:flex; gap:var(--s2); margin-top:var(--s3)}
+.actions .btn{flex:1}
+.count{font-weight:400; color:var(--ink-2)}
+.linkish{background:none; border:0; padding:0; color:var(--ink-2); text-decoration:underline; text-underline-offset:3px; font-size:inherit}
+
+/* =====================================================================
+   EXAM
+   ===================================================================== */
+.exam-head h2{margin:0 0 var(--s2); font-family:var(--font-serif); font-weight:600; font-size:var(--t-2xl); letter-spacing:-.01em}
+.exam-head p{margin:0 0 var(--s5); color:var(--ink-2); font-size:var(--t-sm)}
+.exam-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:var(--s2)}
+.exam-row{
+  display:grid; grid-template-columns:1fr auto 20px; align-items:center; gap:var(--s3);
+  padding:var(--s2) var(--s2) var(--s2) var(--s4); background:var(--surface);
+  border:1px solid var(--line); border-radius:var(--r-sm);
+}
+.exam-word{font-family:var(--font-mono); font-weight:600; font-size:17px; letter-spacing:.12em; overflow-wrap:anywhere}
+.seg{display:flex; border:1px solid var(--line); border-radius:var(--r-sm); overflow:hidden}
+.seg button{border:0; background:transparent; padding:8px 14px; font-size:13px; font-weight:600; color:var(--ink-2)}
+.seg button + button{border-left:1px solid var(--line)}
+.seg button.on[data-v="1"]{background:var(--accent); color:var(--on-accent)}
+.seg button.on[data-v="0"]{background:var(--fail); color:var(--on-fail)}
+.exam-mark{text-align:center; color:var(--accent); font-weight:700}
+.exam-row.right{border-color:var(--accent)}
+.exam-row.graded .seg{pointer-events:none}
+.exam-list.dim .exam-row{opacity:.55}
+.exam-result{margin:var(--s4) 0 0; padding:var(--s3) var(--s4); border:1px solid var(--ink); border-radius:var(--r-sm); text-align:center; font-family:var(--font-serif); font-size:var(--t-lg); font-weight:600}
+.exam-result.ok{border-color:var(--accent); color:var(--accent)}
+
+/* =====================================================================
+   RESULT
+   ===================================================================== */
+.reveal{margin-top:var(--s5); padding:var(--s5); border:1px solid var(--line); border-top:3px solid var(--ink); border-radius:var(--r-sm); background:var(--surface)}
+.reveal.won{border-top-color:var(--accent)}
+.reveal.lost{border-top-color:var(--fail)}
+.reveal .tag{font-size:var(--t-sm); color:var(--ink-2)}
+.reveal .rule-text{margin:var(--s2) 0 0; font-family:var(--font-serif); font-size:var(--t-xl); line-height:1.3; font-weight:600}
+.countdown{margin:var(--s4) 0 0; text-align:center; font-size:var(--t-sm); color:var(--ink-2)}
+.countdown b{font-family:var(--font-mono); color:var(--ink); font-size:var(--t-base); font-weight:600}
+
+/* =====================================================================
+   PLACEHOLDERS FOR REVENUE
+   ===================================================================== */
+/* AD SLOT: replace inner contents with your ad network's tag. Hidden for Premium players. */
+.ad-slot{
+  margin:var(--s7) auto 0; display:grid; place-items:center; text-align:center;
+  border:1px dashed var(--line); border-radius:var(--r-sm); color:var(--ink-2); font-size:var(--t-xs);
+}
+.ad-slot.banner-320{max-width:320px; min-height:100px}
+.ad-slot.rect-300{max-width:300px; min-height:250px; margin-top:var(--s5)}
+.is-premium .ad-slot,.no-ads .ad-slot{display:none}
+.premium-only{display:none}
+.is-premium .premium-only{display:revert}
+.is-premium .free-only{display:none}
+
+.upsell{margin:var(--s5) 0 0; padding:var(--s4); border:1px solid var(--line); border-radius:var(--r-sm)}
+.upsell p{margin:0 0 var(--s3); font-size:var(--t-sm); color:var(--ink-2)}
+.upsell p b{color:var(--ink)}
+
+/* =====================================================================
+   FOOTER
+   ===================================================================== */
+.footer{border-top:1px solid var(--line); margin-top:var(--s7)}
+.footer-inner{max-width:960px; margin:0 auto; padding:var(--s5) var(--s4) var(--s6); display:flex; justify-content:space-between; gap:var(--s4); flex-wrap:wrap; font-size:var(--t-sm); color:var(--ink-2)}
+.footer nav{display:flex; gap:var(--s4); flex-wrap:wrap}
+.footer a,.footer .linkish{color:var(--ink-2); text-decoration:none; font-size:var(--t-sm)}
+.footer a:hover,.footer .linkish:hover{color:var(--ink); text-decoration:underline}
+
+/* =====================================================================
+   DIALOG
+   ===================================================================== */
+dialog{
+  width:min(460px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); padding:0;
+  border:1px solid var(--line); border-radius:var(--r-md); background:var(--surface); color:var(--ink);
+  box-shadow:0 24px 60px -24px rgba(0,0,0,.35);
+}
+dialog::backdrop{background:rgba(20,20,18,.4)}
+dialog[open]{animation:rise .2s ease-out}
+@keyframes rise{from{opacity:0; transform:translateY(8px)}}
+.modal-inner{padding:var(--s6) var(--s5) var(--s5); overflow:auto; max-height:calc(100dvh - 32px)}
+.modal-close{
+  position:absolute; top:var(--s3); right:var(--s3); z-index:2; width:36px; height:36px;
+  display:grid; place-items:center; border:0; border-radius:var(--r-sm); background:var(--surface); color:var(--ink-2);
+}
+.modal-close:hover{color:var(--ink)}
+.modal-close svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round}
+.m-title{margin:0 40px var(--s2) 0; font-family:var(--font-serif); font-weight:600; font-size:30px; line-height:1.15; letter-spacing:-.01em}
+.m-sub{margin:0 0 var(--s5); color:var(--ink-2)}
+.steps{margin:0 0 var(--s5); padding:0; list-style:none; counter-reset:s}
+.steps li{position:relative; padding-left:32px; margin-bottom:var(--s4)}
+.steps li::before{counter-increment:s; content:counter(s); position:absolute; left:0; top:0; font-family:var(--font-serif); font-weight:600; font-size:var(--t-lg); line-height:1.3; color:var(--ink-2)}
+.example{margin-bottom:var(--s5)}
+.example .label{font-size:var(--t-sm); color:var(--ink-2); margin-bottom:var(--s2)}
+.example .strip{min-height:42px}
+.example .strip-word{font-size:15px}
+.h3{margin:var(--s5) 0 var(--s3); font-size:var(--t-sm); font-weight:600}
+.stats-row{display:grid; grid-template-columns:repeat(4,1fr); gap:var(--s2); margin:var(--s5) 0 var(--s2); text-align:center}
+.stats-row .n{font-family:var(--font-serif); font-size:30px; font-weight:600; line-height:1}
+.stats-row .l{margin-top:var(--s1); font-size:var(--t-xs); color:var(--ink-2)}
+.freeze{margin:var(--s2) 0 0; text-align:center; font-size:var(--t-xs); color:var(--ink-2)}
+.dist{display:flex; flex-direction:column; gap:var(--s1)}
+.dist-row{display:grid; grid-template-columns:24px 1fr; gap:var(--s2); align-items:center; font-family:var(--font-mono); font-size:12px; color:var(--ink-2)}
+.dist-bar{height:20px; min-width:24px; padding:0 6px; border-radius:2px; display:flex; align-items:center; justify-content:flex-end; background:var(--sunken); color:var(--ink); font-weight:600}
+.dist-bar.me{background:var(--accent); color:var(--on-accent)}
+.perks{margin:0 0 var(--s5); padding:0; list-style:none; border-top:1px solid var(--line)}
+.perks li{padding:var(--s3) 0; border-bottom:1px solid var(--line)}
+.perks b{display:block; font-weight:600}
+.perks span{font-size:var(--t-sm); color:var(--ink-2)}
+.demo-note{margin:var(--s3) 0 0; font-size:var(--t-xs); color:var(--ink-2); text-align:center}
+.archive-list{display:flex; flex-direction:column; border-top:1px solid var(--line)}
+.arch-item{display:flex; justify-content:space-between; align-items:center; width:100%; padding:var(--s3) 0; border:0; border-bottom:1px solid var(--line); background:none; text-align:left}
+.arch-item .d{margin-left:var(--s2); font-size:var(--t-sm); color:var(--ink-2)}
+.dot{display:inline-block; width:10px; height:22px; border-radius:2px; background:var(--sunken)}
+.dot.pass{background:var(--accent)} .dot.fail{background:var(--fail)} .dot.part{background:var(--ink-2); opacity:.45}
+.locked{position:relative}
+.locked .archive-list{filter:blur(3px); pointer-events:none; user-select:none}
+.lock-overlay{position:absolute; inset:0; display:grid; place-items:center}
+.pack{display:flex; justify-content:space-between; align-items:center; gap:var(--s3); padding:var(--s3) 0; border-bottom:1px solid var(--line)}
+.pack small{color:var(--ink-2)}
+
+/* leaderboard */
+.lb{margin-top:var(--s5)}
+.lb-skel span{display:block; height:20px; margin:12px 0; border-radius:2px; background:var(--sunken); animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+.lb-list{list-style:none; margin:0; padding:0; border-top:1px solid var(--line)}
+.lb-list li{display:grid; grid-template-columns:28px minmax(0,1fr) auto; gap:var(--s3); align-items:baseline; padding:var(--s2) 0; border-bottom:1px solid var(--line); font-size:var(--t-sm)}
+.lb-list li.me{font-weight:600}
+.lb-list li.me .lb-rank{color:var(--accent)}
+.lb-rank{font-family:var(--font-mono); color:var(--ink-2)}
+.lb-name{overflow-wrap:anywhere}
+.lb-score{color:var(--ink-2); white-space:nowrap}
+.lb-me,.lb-note{margin:var(--s3) 0 0; font-size:var(--t-sm); color:var(--ink-2)}
+.lb-note + .btn{margin-top:var(--s2)}
+.lb-form{margin-bottom:var(--s4)}
+.lb-form label{display:block; margin-bottom:var(--s2); font-size:var(--t-sm); font-weight:600}
+.lb-row{display:flex; gap:var(--s2)}
+.lb-row input{flex:1; min-width:0; height:44px; padding:0 var(--s3); border:1px solid var(--line); border-radius:var(--r-sm); background:var(--bg); color:var(--ink); font:inherit}
+.lb-row input:focus{outline:2px solid var(--focus); outline-offset:-1px}
+.lb-row input[aria-invalid="true"]{border-color:var(--fail)}
+.lb-help{margin:var(--s1) 0 0; font-size:var(--t-xs); color:var(--ink-2)}
+.lb-err{margin:var(--s1) 0 0; font-size:var(--t-sm); color:var(--fail)}
+.lb-err:empty{display:none}
+
+/* toast */
+.toast{
+  position:fixed; left:50%; top:72px; z-index:50; transform:translateX(-50%);
+  padding:var(--s3) var(--s4); border-radius:var(--r-sm); background:var(--ink); color:var(--bg);
+  font-size:var(--t-sm); font-weight:600; opacity:0; pointer-events:none; transition:opacity .2s;
+  width:max-content; max-width:min(420px, calc(100vw - 32px)); text-align:center;
+}
+.toast.show{opacity:1}
+
+@media (max-width:420px){
+  .puzzle-title{font-size:40px}
+  .strip{grid-template-columns:40px 1fr 72px}
+  .strip-word{padding:0 var(--s3); font-size:16px}
+  .seg button{padding:8px 10px}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms !important; animation-delay:0s !important; transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="bar">
+    <a class="wordmark" href="./" data-act="today" aria-label="Ruled Out, today’s rule">Ruled <span>Out</span></a>
+    <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav class="nav" id="nav" aria-label="Main">
+      <button type="button" data-act="help">How to play</button>
+      <button type="button" data-act="leaderboard">Leaderboard</button>
+      <button type="button" data-act="stats">Stats</button>
+      <button type="button" data-act="archive">Archive</button>
+      <button type="button" data-act="premium">Premium</button>
+      <button type="button" data-act="theme" id="themeBtn">Appearance: Auto</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap" id="app">
+  <section class="puzzle-head" aria-label="Puzzle">
+    <div>
+      <p class="eyebrow" id="pLabel">Today’s rule</p>
+      <h1 class="puzzle-title" id="pNum">No. 1</h1>
+      <p class="puzzle-date" id="pDate"></p>
+    </div>
+    <div>
+      <div class="meter" id="meter" role="img" aria-label="Test strips used"></div>
+      <p class="meter-label" id="meterLabel"></p>
+    </div>
+  </section>
+
+  <div id="modeBanner" class="banner" hidden></div>
+
+  <!-- THE LAB: given samples, clues, your tests, input -->
+  <section id="lab">
+    <h2 class="sec"><span>Given</span><span>3 samples</span></h2>
+    <div id="refs" class="strips" role="list"></div>
+    <div id="notes" class="notes" hidden></div>
+
+    <h2 class="sec"><span>Your tests</span><span id="testsCount"></span></h2>
+    <div id="tests" class="strips" role="list"></div>
+
+    <div id="playControls">
+      <form id="dipForm" class="dip" autocomplete="off" novalidate>
+        <label class="visually-hidden" for="wordInput">Word to test</label>
+        <input id="wordInput" type="text" inputmode="text" enterkeyhint="go" maxlength="15"
+               autocapitalize="characters" autocorrect="off" spellcheck="false"
+               placeholder="Type any word" aria-describedby="wordHelp">
+        <button class="btn accent" type="submit">Test</button>
+      </form>
+      <p class="field-help" id="wordHelp">Real or made-up, 2 to 15 letters. Each test uses one strip.</p>
+      <div class="actions">
+        <button class="btn" id="hintBtn" type="button"></button>
+        <button class="btn primary" id="examBtn" type="button">Take the exam</button>
+      </div>
+    </div>
+
+    <!-- Finished state (shown after win/loss) -->
+    <div id="doneBox" hidden></div>
+  </section>
+
+  <!-- THE EXAM -->
+  <section id="exam" hidden aria-labelledby="examTitle">
+    <div class="exam-head">
+      <h2 id="examTitle">The exam</h2>
+      <p id="examIntro"></p>
+    </div>
+    <ol id="examList" class="exam-list"></ol>
+    <p id="examResult" class="exam-result" role="status" hidden></p>
+    <div class="actions">
+      <button class="btn" id="examBack" type="button">Back to your tests</button>
+      <button class="btn primary" id="examSubmit" type="button" disabled>Submit answers</button>
+    </div>
+  </section>
+
+  <!-- AD SLOT #1: below the board. Never interrupts play. Hidden for Premium.
+       Replace the inner text with your ad tag (e.g. AdSense <ins class="adsbygoogle" ...>). -->
+  <div class="ad-slot banner-320" data-ad-slot="below-board">Advertisement placeholder<br>320 × 100</div>
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <span>A new rule every day at midnight, your local time.</span>
+    <nav aria-label="Footer">
+      <a href="about.html">About</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+      <button class="linkish" type="button" data-act="tip" id="tipBtn">Support the game</button>
+    </nav>
+  </div>
+</footer>
+
+<dialog id="modal" aria-labelledby="modalTitle">
+  <button class="modal-close" type="button" data-act="close" aria-label="Close">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <div class="modal-inner" id="modalBody"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* =======================================================================
+   RULED OUT — a daily rule-finding word game.
+
+   HOW IT'S ORGANISED
+   1. CONFIG ............ names, URL, launch date, tuning numbers
+   2. DATA .............. RULES (the daily calendar) + WORDS (exam/sample bank)
+   3. Utilities ......... storage, seeded RNG, dates
+   4. Puzzle building ... turns a rule + seed into samples & exam sets
+   5. Game state ........ testing words, exams, hints, win/loss, stats
+   6. Rendering ......... strips, meter, exam, finished state
+   7. Modals ............ how-to, stats/results, premium, archive, tip
+   8. Boot
+
+   DIFFICULTY BY WEEKDAY: Mon–Tue use level-1 (easy) rules, Wed–Thu level 2,
+   Fri–Sun level 3. Within a level, rules are used in the order they appear in RULES.
+
+   ADDING MORE PUZZLES: append new rule objects to the END of RULES with a level.
+   Appending never changes past days. Add them before a level runs out: once a level
+   is used up it repeats old rules (seeded), and adding rules after that point would
+   change those repeat days. The console warns 30 days before any level runs out.
+   ======================================================================= */
+
+/* ---------- 1. CONFIG ---------- */
+const CONFIG = {
+  name: 'Ruled Out',
+  // Link in the share text. Uses whatever address the game is served from, so it
+  // follows you from ruledout.pages.dev to your own domain with no code change.
+  url: /^https?:$/.test(location.protocol) ? location.origin : 'https://ruledout.ruledoutsupport.workers.dev',
+  launch: { y: 2026, m: 11, d: 12 },   // local date of puzzle #1
+  strips: 8,                           // tests per day
+  examSize: 6,                         // words per exam
+  examPenalty: 1,                      // strips burned by a failed exam
+  hints: { free: 1, premium: 2 },      // hints per puzzle (the rule's family is always shown free)
+
+  // LAUNCH SWITCHES: flip these on as each service is connected.
+  premiumOnSale: false,                // true once Stripe checkout works; until then Premium shows "coming soon"
+  showAds: false,                      // true once an ad network approves the site and its tags are in the ad slots
+  tipUrl: '',                          // a Stripe Payment Link or Ko-fi page; leave empty to hide the tip button
+  // ?day=N previews future puzzles. Allowed only on these hosts, so players can't peek at upcoming rules.
+  previewHosts: ['localhost', '127.0.0.1'],
+  minLen: 2, maxLen: 15,               // allowed test-word length
+  storagePrefix: 'ruledout:v1:'
+};
+
+/* ---------- 2. DATA ---------- */
+/*DATA-START*/
+const VOWELS = 'aeiou';
+const isV = c => VOWELS.includes(c);
+const vowels = w => [...w].filter(isV);
+const onlyFrom = set => w => [...w].every(c => set.includes(c));
+const anyFrom  = set => w => [...w].some(c => set.includes(c));
+const KB = { top: 'qwertyuiop', mid: 'asdfghjkl', bot: 'zxcvbnm' };
+const kbRow = c => KB.top.includes(c) ? 0 : KB.mid.includes(c) ? 1 : 2;
+const last = w => w[w.length - 1];
+
+/*
+  Each rule:
+    id      unique string (never reuse/rename once live)
+    family  shown by Hint #1 — Letters, Count, Position, Pattern, Alphabet, Keyboard, Shape
+    level   1 easy … 3 hard (informational; order of the array is the calendar)
+    text    the reveal shown after the game
+    nudge   Hint #2: a gentle push without giving it away
+    test    (word: lowercase a–z string) => boolean
+*/
+const RULES = [
+  { id:'double', family:'Pattern', level:1, text:'It has a double letter, like the LL in BALL.', nudge:'Look for twins standing side by side.', test:w=>/(.)\1/.test(w) },
+  { id:'len5', family:'Count', level:1, text:'It is exactly five letters long.', nudge:"Count, don't read.", test:w=>w.length===5 },
+  { id:'startVowel', family:'Position', level:1, text:'It starts with a vowel (A, E, I, O, U).', nudge:'Only the very beginning matters.', test:w=>isV(w[0]) },
+  { id:'noE', family:'Letters', level:1, text:'It contains no letter E.', nudge:"English's most common letter is missing from every pass.", test:w=>!w.includes('e') },
+  { id:'sameEnds', family:'Position', level:2, text:'It starts and ends with the same letter.', nudge:'Compare the first letter with the last.', test:w=>w[0]===last(w) },
+  { id:'alpha', family:'Alphabet', level:3, text:'Its letters are in alphabetical order (repeats allowed), like GHOST.', nudge:'Read each passing word slowly, letter by letter, A to Z.', test:w=>[...w].every((c,i)=>!i||c>=w[i-1]) },
+  { id:'topRow', family:'Keyboard', level:3, text:'Every letter is on the top row of a keyboard (Q W E R T Y U I O P).', nudge:'Look down at your hands.', test:onlyFrom(KB.top) },
+  { id:'endVowel', family:'Position', level:1, text:'It ends with a vowel (A, E, I, O, U).', nudge:'Only the very end matters.', test:w=>isV(last(w)) },
+  { id:'oneVowel', family:'Count', level:2, text:'It contains exactly one vowel letter (A E I O U), counting repeats.', nudge:'Count every vowel, including repeats.', test:w=>vowels(w).length===1 },
+  { id:'isogram', family:'Pattern', level:2, text:'No letter appears more than once.', nudge:'Passing words never repeat themselves.', test:w=>new Set(w).size===w.length },
+  { id:'even', family:'Count', level:2, text:'It has an even number of letters.', nudge:'Length matters, but not one particular length.', test:w=>w.length%2===0 },
+  { id:'dotted', family:'Shape', level:1, text:'In lowercase, it has a dotted letter (i or j).', nudge:'Picture the word written in lowercase.', test:anyFrom('ij') },
+  { id:'hasS', family:'Letters', level:1, text:'It contains an S.', nudge:'A single letter decides everything.', test:w=>w.includes('s') },
+  { id:'vowelPair', family:'Pattern', level:2, text:'It has two vowels side by side, like the AI in RAIN.', nudge:'Find where the word goes soft for two letters in a row.', test:w=>/[aeiou]{2}/.test(w) },
+  { id:'firstHalf', family:'Alphabet', level:2, text:'It starts with a letter from A to M.', nudge:'Think of the first letter as a place in the alphabet.', test:w=>w[0]<='m' },
+  { id:'leftHand', family:'Keyboard', level:3, text:'It can be typed with the left hand alone (Q W E R T · A S D F G · Z X C V B).', nudge:'Try typing passes with one hand behind your back.', test:onlyFrom('qwertasdfgzxcvb') },
+  { id:'long', family:'Count', level:1, text:'It is longer than five letters.', nudge:'Size matters.', test:w=>w.length>5 },
+  { id:'oneVowelKind', family:'Letters', level:2, text:'It uses exactly one kind of vowel, like BANANA or STRENGTH.', nudge:'Compare the vowels in each pass.', test:w=>new Set(vowels(w)).size===1 },
+  { id:'noDesc', family:'Shape', level:3, text:'In lowercase, no letter dips below the line (no g, j, p, q, y).', nudge:'Write it on lined paper. Watch the bottom edge.', test:w=>!/[gjpqy]/.test(w) },
+  { id:'consEnds', family:'Position', level:2, text:'It starts and ends with a consonant (Y counts as a consonant).', nudge:'Both edges of the word matter.', test:w=>!isV(w[0])&&!isV(last(w)) },
+  { id:'palindrome', family:'Pattern', level:1, text:'It reads the same backwards, like LEVEL.', nudge:'Try reading passes in a mirror.', test:w=>w.length>1&&w===[...w].reverse().join('') },
+  { id:'threeCons', family:'Pattern', level:2, text:'It has three consonants in a row, like the NCH in LUNCH.', nudge:'Look for a crowded patch with no vowels.', test:w=>/[^aeiou]{3}/.test(w) },
+  { id:'vowelHeavy', family:'Count', level:2, text:'At least half of its letters are vowels.', nudge:'Weigh vowels against consonants.', test:w=>vowels(w).length*2>=w.length },
+  { id:'firstAgain', family:'Position', level:3, text:'Its first letter appears again somewhere later in the word.', nudge:'The opening letter makes a comeback.', test:w=>w.slice(1).includes(w[0]) },
+  { id:'straight', family:'Shape', level:3, text:'In CAPITALS, every letter is drawn with straight lines only (A E F H I K L M N T V W X Y Z).', nudge:'Picture the word in capitals, drawn with a ruler.', test:onlyFrom('aefhiklmntvwxyz') },
+  { id:'aAndE', family:'Letters', level:2, text:'It contains both an A and an E.', nudge:'Two particular letters must both show up.', test:w=>w.includes('a')&&w.includes('e') },
+  { id:'lastHighest', family:'Alphabet', level:3, text:'No letter in it comes later in the alphabet than its last letter.', nudge:'The final letter is the "biggest" letter in the word.', test:w=>[...w].every(c=>c<=last(w)) },
+  { id:'len4', family:'Count', level:1, text:'It is exactly four letters long.', nudge:"Count, don't read.", test:w=>w.length===4 },
+  { id:'doubleVowel', family:'Pattern', level:2, text:'It has a doubled vowel, like the OO in MOON.', nudge:'Look for twins of one particular kind.', test:w=>/([aeiou])\1/.test(w) },
+  { id:'noTop', family:'Keyboard', level:3, text:"None of its letters are on the keyboard's top row (Q W E R T Y U I O P).", nudge:'Look down at your hands. Notice which vowel survives.', test:w=>!anyFrom(KB.top)(w) },
+  { id:'clusterStart', family:'Position', level:2, text:'It starts with two consonants, like STOP or TREE.', nudge:'Look only at how each word opens.', test:w=>w.length>1&&!isV(w[0])&&!isV(w[1]) },
+  { id:'noHoles', family:'Shape', level:3, text:'In CAPITALS, no letter has an enclosed hole (no A B D O P Q R).', nudge:'Picture it in capitals. Could you colour in any gaps?', test:w=>!/[abdopqr]/.test(w) },
+  { id:'hasY', family:'Letters', level:1, text:'It contains a Y.', nudge:'A single letter decides everything. It sometimes acts as a vowel.', test:w=>w.includes('y') },
+  { id:'mult3', family:'Count', level:3, text:'Its length is a multiple of three (3, 6, 9…).', nudge:'Length matters, in steps.', test:w=>w.length%3===0 },
+  { id:'secondVowel', family:'Position', level:2, text:'Its second letter is a vowel.', nudge:'Look at the letter right after the first.', test:w=>w.length>1&&isV(w[1]) },
+  { id:'backHalf', family:'Alphabet', level:3, text:'Every letter comes from the second half of the alphabet (N to Z).', nudge:'Split the alphabet in two.', test:onlyFrom('nopqrstuvwxyz') },
+  { id:'alternating', family:'Pattern', level:3, text:'Consonants and vowels strictly alternate, like PAPER.', nudge:'Read passes as a rhythm: tick, tock, tick, tock.', test:w=>w.length>1&&[...w].every((c,i)=>!i||isV(c)!==isV(w[i-1])) },
+  { id:'rare', family:'Letters', level:1, text:'It contains a rare letter: J, K, Q, X or Z.', nudge:'Think of the high-value tiles in a word board game.', test:anyFrom('jkqxz') },
+  { id:'endCluster', family:'Position', level:2, text:'It ends with two consonants, like HAND or BEST.', nudge:'Look only at how each word closes.', test:w=>w.length>1&&!isV(last(w))&&!isV(w[w.length-2]) },
+  { id:'symmetric', family:'Shape', level:3, text:'In CAPITALS, every letter is mirror-symmetric (A H I M O T U V W X Y), like MATH.', nudge:'Hold the capitalised word up to a mirror.', test:onlyFrom('ahimotuvwxy') },
+  { id:'short', family:'Count', level:1, text:'It has four letters or fewer.', nudge:'Size matters.', test:w=>w.length<=4 },
+  { id:'neighbours', family:'Alphabet', level:3, text:'Two letters side by side are also neighbours in the alphabet, like the ST in BEST.', nudge:'Look at each pair of touching letters and think A-B-C.', test:w=>[...w].some((c,i)=>i&&Math.abs(c.charCodeAt(0)-w.charCodeAt(i-1))===1) },
+  { id:'oneE', family:'Letters', level:2, text:'It contains exactly one E.', nudge:'One letter matters, and how often it shows up.', test:w=>w.split('e').length===2 },
+  { id:'sameRowEnds', family:'Keyboard', level:3, text:'Its first and last letters sit on the same keyboard row.', nudge:'Find the first and last letters on your keyboard.', test:w=>kbRow(w[0])===kbRow(last(w)) },
+  { id:'noAtoE', family:'Alphabet', level:2, text:'It contains no letters from A to E.', nudge:'The very start of the alphabet is banned.', test:w=>!/[a-e]/.test(w) },
+  { id:'noAsc', family:'Shape', level:3, text:'In lowercase, no letter has a tall stem (no b, d, f, h, k, l, t).', nudge:'Write it in lowercase. Watch the top edge.', test:w=>!/[bdfhklt]/.test(w) },
+  { id:'threeVowels', family:'Count', level:1, text:'It has three or more vowels.', nudge:'Count every vowel, including repeats.', test:w=>vowels(w).length>=3 },
+  { id:'endsE', family:'Position', level:1, text:'It ends with an E.', nudge:'Only the very end matters.', test:w=>last(w)==='e' },
+  { id:'vowelsOrdered', family:'Alphabet', level:3, text:'Its vowels appear in alphabetical order (A before E before I…), like TABLE.', nudge:'Ignore the consonants entirely. Read just the vowels.', test:w=>{const v=vowels(w);return v.every((c,i)=>!i||c>=v[i-1]);} },
+  { id:'noRuled', family:'Letters', level:3, text:'It uses none of the letters in R-U-L-E-D.', nudge:"The answer is closer than you think. Look up.", test:w=>!/[ruled]/.test(w) },
+  { id:'reverseAlpha', family:'Alphabet', level:3, text:'Its letters are in reverse alphabetical order (repeats allowed), like SPOON.', nudge:'Read each passing word slowly, letter by letter, Z to A.', test:w=>[...w].every((c,i)=>!i||c<=w[i-1]) },
+  { id:'firstEarliest', family:'Alphabet', level:3, text:'Its first letter comes earliest in the alphabet of all its letters.', nudge:'The opening letter is the "smallest" one.', test:w=>[...w].every(c=>c>=w[0]) },
+  { id:'balanced', family:'Count', level:3, text:'It has exactly as many vowels as consonants.', nudge:'Weigh vowels against consonants.', test:w=>vowels(w).length*2===w.length },
+  { id:'hasH', family:'Letters', level:1, text:'It contains an H.', nudge:'A single letter decides everything. It’s a consonant.', test:w=>w.includes('h') },
+  { id:'noBottom', family:'Keyboard', level:2, text:'None of its letters are on the bottom row of a keyboard (Z X C V B N M).', nudge:'Look down at your hands.', test:w=>!anyFrom(KB.bot)(w) },
+  { id:'curvy', family:'Shape', level:3, text:'In CAPITALS, it contains a letter made only of curves (C, O, S or U).', nudge:'Picture it in capitals. Hunt for letters without a single straight edge.', test:anyFrom('cosu') },
+  { id:'consVowel', family:'Position', level:2, text:'It starts with a consonant and ends with a vowel.', nudge:'Both edges of the word matter.', test:w=>!isV(w[0])&&isV(last(w)) },
+  { id:'vowelTwice', family:'Pattern', level:2, text:'Some vowel appears at least twice.', nudge:'A vowel is repeating itself.', test:w=>{const v=vowels(w);return new Set(v).size<v.length;} },
+  { id:'len6', family:'Count', level:1, text:'It is exactly six letters long.', nudge:"Count, don't read.", test:w=>w.length===6 },
+  { id:'secondLastVowel', family:'Position', level:3, text:'Its second-to-last letter is a vowel.', nudge:'Look one step in from the end.', test:w=>w.length>1&&isV(w[w.length-2]) },
+  { id:'firstBeforeLast', family:'Alphabet', level:2, text:'Its first letter comes earlier in the alphabet than its last letter.', nudge:'Put the first and last letters in a race to Z.', test:w=>w[0]<last(w) },
+  { id:'homeRow', family:'Keyboard', level:3, text:"Every letter is on the keyboard's middle row (A S D F G H J K L).", nudge:"Where do your fingers rest when you're typing?", test:onlyFrom(KB.mid) },
+  { id:'doubleCons', family:'Pattern', level:1, text:'It has a doubled consonant, like the LL in BALL or SS in GLASS.', nudge:'Look for twins of one particular kind.', test:w=>/([^aeiou])\1/.test(w) },
+  { id:'lastVowelE', family:'Letters', level:3, text:'The last vowel in it is an E, like CANDLE or GARDEN.', nudge:'Ignore everything except the final vowel.', test:w=>{const v=vowels(w);return v.length>0&&v[v.length-1]==='e';} },
+  { id:'middleVowel', family:'Position', level:3, text:'It has an odd number of letters, and the middle one is a vowel.', nudge:'Find the exact centre of each word.', test:w=>w.length%2===1&&isV(w[(w.length-1)/2]) },
+  { id:'crossover', family:'Alphabet', level:3, text:'It starts with a letter from N to Z and ends with a letter from A to M.', nudge:'Split the alphabet in half. Check both ends of the word.', test:w=>w[0]>='n'&&last(w)<='m' },
+];
+
+/* Word bank used for reference samples and exam words. Add common words freely
+   (lowercase, letters only). The more variety, the better the exams. */
+const WORDS = [...new Set(`
+able acid acre act actor add after again age agent ago aha aim air alarm album alert alfalfa alive all allow almost alone along also alter amber among amount angel anger angle angry animal ankle answer any apple april apron arch area arena argue arm army aroma art ash ask atom aunt auto avoid awake award away axe
+baby back bacon bad badge bag bake baker ball balloon ban banana band bank bar barn base basic basket bath beach beam bean bear beard beat bed bee beef been beer beg begin bell belt bench berry best bib bike billow bird birth bitter black blade blame blank blast blend blind block blood bloom blue board boat body bold bolt bone book boot border boss bossy both bottle bottom bowl box boy brain branch brave bread break brick bride brief bring broad brook brown brush bubble bucket build bulb bull bunch burn bus bush busy butter button buy
+cab cabin cable cactus cage cake calm camel camp can canal candle candy cap card care cargo carpet carrot cart case cash castle cat catch cause cave ceiling cell chain chair chalk chance change chart cheap check cheek cheese cherry chess chest chick chief child chimp chin chip chop chord circle city civic clam clan clash class clean clear clerk cliff climb clock close cloth clot cloud clown club coach coal coast coat cocoa code coffee coin cold color comb comet cook cookie cool copper copy coral cord corn cost cotton couch cough count court cousin cover cow cozy crab craft crane crash crayon cream creek crew crisp crop cross crowd crown crust cry cube cup curve cycle
+dad daily dairy daisy damp dance dark dart dash data date dawn day dead deal dear debt deck deed deep deer delay demo deny depth desert desk diary dice did diet dig dim dime dinner dirt dirty dish dive dock doctor dog doll dollar dome door dot dough dove down dozen draft drag dragon drama draw dream dress drift drill drink drive drop drum dry duck dust duty
+eagle ear early earth east easy echo edge egg ego eight elbow elk ember empty end enemy energy enjoy enter entry equal error escape even event ewe exam exit expert extra eye
+fable face fact fad fade fair fairy faith fall false fame family fancy far farm fast fault fear feast feather fee feed feel fell felt fence ferry fever few fewer fiber field fifty fig file fill film final find fine finger fire firm first fish fist fit five fix flag flags flame flash flask flat flavor flesh float flock flood floor floss flour flow flower fluid flute fly foam focus fog fold folk food foot force forest fork form fort forty fossil fox frame fresh friend frog front frost fruit fuel full fun funny fur future
+gadget gag gala gall game gap garage garden garlic gas gasp gate gave gear gem ghost giant gift gill ginger girl give glad glass glide globe gloom glory glove glow glue goal goat gold golf good goose grab grace grade grain grand grape grass gravy great green grid grill grin grip ground group grow guard guess guest guide guitar gym
+habit had hair half hall ham hammer hand happy harbor hard harp has hash hat have hawk hay head heart heat heavy hedge height hello help her herb hero hidden high hill hilt hint hip hit hobby hold hole holiday home honey hood hook hoop hope horn horse host hot hotel hour house how hug huge human humor hum hunt hurry hut
+ice icon idea idle igloo ill image inch index ink inn input insect iota iron island item ivory ivy
+jacket jade jag jam jar jaw jazz jeans jelly jet jewel job jog join joke journey joy judge juice jump jungle junk jury just
+kayak keen keep kettle key kick kid kidney kill kind king kiss kit kite kitten knee knife knock knot know koala
+lab lace lad ladder lady lag lake lamb lamp land lane laser lash lass late laugh lava lawn layer lazy leaf lean learn leather lemon lens level lever light lily lime limit line linen lion lip list little live lizard load loaf lobby local lock lodge loft logic long loop loops lost loud love low loyal lucky lunar lunch lung
+mad madam magic magnet maid mail major maker male mama man mango manor map maple marble march market mask mass master mat match math maze meadow meal mean meat medal melon melt memo men menu mercy mess metal method mice middle mild milk mill mind mine mint minute mirror mist mitt mitten mix mob model mom moment money monkey month mood moon moose mop moral more moss most moth motor motto mount mouse mouth move movie mud mug muscle museum music
+nail name napkin narrow nature navy near neat neck needle neon nerve nest net never new news next nice night nine noble nod noise noon nor north nose not note novel now nun nurse nut
+oak oasis oath ocean odd offer office oil old olive omen once onion onto oops open opera orbit orange order organ otter ounce our out outer oven over owl owner oxygen oyster
+pace pack paddle page paint pair palace palm pan panda panel paper parade parent park party pass past pasta path patio pause peace peach peak pear pearl pebble peep peer pen pencil pepper person pet pew phone photo piano pick pie piece pier pig pilot pine pink pip pipe pirate pity pizza place plain plan planet plant plate play plaza plum pocket pod poem poet point poke polar pole polka pond pony pool pop porch port post pot potato pottery pour pout powder power press pretty prey price pride print prize proof proud pry pulse pump punch pup pupil puppy pure purple purr purse put puzzle
+quack quail quest quick quiet quilt quiz quote
+rabbit race racecar radar radio raft rag rain rake ramp ranch range rapid rat rate raven reach read ready real recipe record red redder reef refer relax remote rent reply rest rice rich ride ridge rifle right ring rinse riot river road roast robot rock rocket rod role roof room root rope rose rot rotor rough round route row royal rubber ruby rug ruin rule rumor run rural rust rye
+sad saddle safe sag saga sagas sage sail salad salsa salt sample sand sash sat satin sauce saw scale scan scarf scene school scout scrap screen sea seal season seat second secret see seed sees sell sense set seven shade shadow shake shall shape share shark sharp sheep sheet shelf shell shift shine ship shirt shoe shop shore short shovel show shy sick side sight sign silk silver simple since sing sink siren sis sister size skate sketch ski skill skin skirt sky slam slash sled sleep slice slide slope slow small smart smile smoke snack snail snake sniff snout snow soap sob soccer sock soda sofa soft soil solar sold sole solid solos some song sort sound soup sour source south space spark speak spear speed spell spice spider spied spin spirit split spoke sponge spoon sport spot spout spray spring sprout spun square squid stack staff stage stair stamp stand star stare start state stats steam steel stem step stick still stone stool stop storm story stove straw street string strong stunt study sugar suit sum summer sun sunny super surf swamp swan sweater sweet swim swing sword syrup
+table tail talent tame tank tape target taste tax taxi tea team tears teeth tell tenet tent term test text thank theme then they thick thin thing third thorn thread three throat thumb thy ticket tide tie tied tiger timber time tiny tip tire toast today toe told tone toned tongue tool tooth top torch torn total tot tote touch tour towel tower town toy track trade trail train trap trash tray treat tree trend trial tribe trick trio trip troll troop trophy trout truck true trunk trust truth try tube tulip tuna tunnel turn turns turtle tutor tutu twin twist two type
+umbrella uncle under union unit upon upper upset urban usual
+valley value van vapor vase vast vault vest via video view villa violin visit vivid voice vole volume vote vow
+wage wagon waist wait wake walk wall walnut want war warm wash wasp watch water wave wavy wax way wealth wear weather web wed wedding week weight well went were west wet whale wham what wheat wheel when while whip whistle white who whoa whole why wide wife wild will wilt win wind window wine wing wink wipe wire wise wish wit witch with wok woke wolf wood wool word work world worm worry worse worst wow wrap wreck wrist write writer wrong wrote
+yacht yahoo yam yard yarn yaw yay year yell yellow yes yet yield yoga yoke yolk you young your youth yum
+zebra zero zest zigzag zipper zone zoned zoo
+`.trim().split(/\s+/).filter(w => /^[a-z]{2,15}$/.test(w)))];
+/*DATA-END*/
+
+/* ---------- 3. UTILITIES ---------- */
+const $ = s => document.querySelector(s);
+
+/* localStorage wrapper — never throws (private mode, blocked storage, etc.) */
+const store = {
+  get(k, fallback) {
+    try { const v = localStorage.getItem(CONFIG.storagePrefix + k); return v == null ? fallback : JSON.parse(v); }
+    catch (e) { return fallback; }
+  },
+  set(k, v) { try { localStorage.setItem(CONFIG.storagePrefix + k, JSON.stringify(v)); } catch (e) {} }
+};
+
+/* Deterministic RNG: same seed string => same sequence on every device. */
+function seedFrom(str) { let h = 2166136261; for (const ch of str) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffle(arr, rng) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* Puzzle numbers are based on the player's LOCAL calendar date (like most daily games):
+   everyone gets the same puzzle on the same date. UTC math avoids DST off-by-ones. */
+function puzzleNumberFor(date = new Date()) {
+  const a = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const b = Date.UTC(CONFIG.launch.y, CONFIG.launch.m - 1, CONFIG.launch.d);
+  return Math.max(1, Math.floor((a - b) / 864e5) + 1);
+}
+function dateOfPuzzle(n) { return new Date(CONFIG.launch.y, CONFIG.launch.m - 1, CONFIG.launch.d + n - 1); }
+function fmtDate(d) { return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); }
+function msToMidnight() { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n; }
+function fmtCountdown(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return [s / 3600, s / 60 % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':'); }
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- 4. PUZZLE BUILDING ---------- */
+const LEVEL_NAMES = ['', 'Easy', 'Medium', 'Hard'];
+const LEVEL_BY_WEEKDAY = [3, 1, 1, 2, 2, 3, 3];          // Sun, Mon, Tue, Wed, Thu, Fri, Sat
+const levelFor = n => LEVEL_BY_WEEKDAY[dateOfPuzzle(n).getDay()];
+const POOLS = { 1: [], 2: [], 3: [] };                    // rule indexes per level, in calendar order
+RULES.forEach((r, i) => POOLS[r.level].push(i));
+
+/* Puzzle #n gets the next unused rule of its weekday's level.
+   k = how many earlier puzzles had the same level. */
+function poolSlot(n) {
+  const lvl = levelFor(n);
+  let k = 0;
+  for (let d = 1; d < n; d++) if (levelFor(d) === lvl) k++;
+  return { lvl, k };
+}
+function ruleIndexFor(n) {
+  const { lvl, k } = poolSlot(n);
+  const pool = POOLS[lvl];
+  return k < pool.length ? pool[k] : pool[seedFrom('cycle:' + n) % pool.length];
+}
+/* First puzzle number at which a level runs out of fresh rules (for author warnings). */
+function firstRepeatDay() {
+  for (let n = 1; n < 5000; n++) { const { lvl, k } = poolSlot(n); if (k >= POOLS[lvl].length) return n; }
+  return Infinity;
+}
+
+/* Builds everything a puzzle needs from a rule + seed:
+   3 reference samples (2 pass / 1 fail), 2 bonus hint examples, and 10 exam sets
+   (a fresh set for each exam attempt). Every player with the same seed sees the same words. */
+function buildPuzzle(ruleIdx, seedKey) {
+  const rule = RULES[ruleIdx];
+  const rng = mulberry32(seedFrom(seedKey));
+  const passPool = shuffle(WORDS.filter(w => rule.test(w)), rng);
+  const failPool = shuffle(WORDS.filter(w => !rule.test(w)), rng);
+  let pi = 0, fi = 0;
+  const takeP = () => ({ w: passPool[pi++ % passPool.length], pass: true });
+  const takeF = () => ({ w: failPool[fi++ % failPool.length], pass: false });
+  const samples = shuffle([takeP(), takeP(), takeF()], rng);
+  const bonus = [takeP(), takeF()];
+  const exams = [];
+  for (let k = 0; k < 10; k++) {                       // a fresh set for every attempt
+    const nPass = 2 + Math.floor(rng() * 3);            // 2–4 passes, so you can't just "balance" answers
+    const set = [];
+    for (let i = 0; i < CONFIG.examSize; i++) {
+      let it, tries = 0;
+      do { it = i < nPass ? takeP() : takeF(); } while (set.some(x => x.w === it.w) && ++tries < 50);
+      set.push(it);
+    }
+    exams.push(shuffle(set, rng));
+  }
+  return { rule, ruleIdx, samples, bonus, exams };
+}
+
+/* ---------- 5. GAME STATE ---------- */
+/*
+  G = the current game:
+    mode    'daily' | 'archive' | 'practice' | 'preview'
+    n       puzzle number
+    puzzle  output of buildPuzzle
+    key     storage key (null = don't save)
+    state   saved progress (see freshState)
+*/
+let G = null;
+let examDraft = [];          // answers being chosen in the open exam
+// Premium only counts while it is actually on sale. This also switches off any earlier demo unlocks.
+let premium = CONFIG.premiumOnSale && !!store.get('premium', false);
+
+function freshState() {
+  return {
+    tests: [],        // [{w, pass}]
+    log: [],          // [{t:'test', p:bool} | {t:'exam', ok:bool, burn:n}] — drives meter & share grid
+    burned: 0,        // strips lost to failed exams
+    exams: [],        // [{ok, score}]
+    graded: [],       // exam words revealed after a failed exam
+    hints: 0,
+    examPeeked: -1,   // index of exam set the player has already seen (to block testing its words)
+    status: 'playing',// 'playing' | 'won' | 'lost'
+    recorded: false   // stats already written for this daily
+  };
+}
+const used = () => G.state.tests.length + G.state.burned;
+const left = () => CONFIG.strips - used();
+const MAX_HINTS = 2;         // #1 nudge, #2 bonus example strips
+const hintLimit = () => premium ? CONFIG.hints.premium : CONFIG.hints.free;
+const currentExam = () => G.puzzle.exams[G.state.exams.length % G.puzzle.exams.length];
+function save() { if (G.key) store.set(G.key, G.state); }
+
+function startGame(mode, n) {
+  let puzzle, key = null;
+  if (mode === 'practice') {
+    const seed = 'practice:' + Date.now() + ':' + Math.random();
+    puzzle = buildPuzzle(Math.floor(Math.random() * RULES.length), seed);
+  } else {
+    puzzle = buildPuzzle(ruleIndexFor(n), 'ruledout:' + n);
+    if (mode === 'daily' || mode === 'archive') key = 'day:' + n;
+  }
+  G = { mode, n, puzzle, key, state: (key && store.get(key, null)) || freshState() };
+  examDraft = [];
+  showView('lab');
+  renderAll();
+  window.scrollTo({ top: 0 });
+}
+
+/* Player dips a word */
+function dip(raw) {
+  const st = G.state;
+  if (st.status !== 'playing') return;
+  const w = raw.trim().toLowerCase();
+  if (!w) return reject('Type a word first.');
+  if (!/^[a-z]+$/.test(w)) return reject('Use letters only, with no spaces or symbols.');
+  if (w.length < CONFIG.minLen) return reject(`At least ${CONFIG.minLen} letters.`);
+  if (left() <= 0) return reject('Out of strips. Time for the exam.');
+  const known = [...G.puzzle.samples, ...(st.hints >= 2 ? G.puzzle.bonus : []), ...st.tests, ...st.graded].map(x => x.w);
+  if (known.includes(w)) return reject(`${w.toUpperCase()} is already on the bench.`);
+  if (st.examPeeked === st.exams.length && currentExam().some(x => x.w === w)) return reject('That word is on your exam. Sort it there.');
+
+  const pass = G.puzzle.rule.test(w);
+  st.tests.push({ w, pass });
+  st.log.push({ t: 'test', p: pass });
+  save();
+  $('#wordInput').value = '';
+  renderTests(true);
+  renderMeter(true);
+  renderControls();
+  if (left() === 0) setTimeout(() => toast('Last strip used. Time for the exam.'), 900);
+}
+function reject(msg) {
+  toast(msg);
+  const f = $('#dipForm'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
+}
+
+/* Hints (the family is always free): #1 a nudge, #2 two bonus example strips.
+   Free players get 1, Premium players get both. */
+function useHint() {
+  const st = G.state;
+  if (st.status !== 'playing') return;
+  if (st.hints >= MAX_HINTS) return toast('No more hints for this rule.');
+  if (st.hints >= hintLimit()) return openPremium('hints');
+  st.hints++;
+  save();
+  renderNotes(); renderRefs(st.hints === 2); renderControls();
+}
+
+/* Exam */
+function openExam() {
+  const st = G.state;
+  if (st.status !== 'playing') return;
+  st.examPeeked = st.exams.length; save();
+  examDraft = new Array(CONFIG.examSize).fill(null);
+  const set = currentExam();
+  const attempt = st.exams.length + 1;
+  $('#examIntro').innerHTML = `Sort each word. Get all ${CONFIG.examSize} right to crack the rule.` +
+    (left() >= CONFIG.examPenalty
+      ? ` A miss costs <b>${CONFIG.examPenalty} strip</b> and shows how many you got right.`
+      : ` <b>No strips left: a miss ends the game.</b>`) + (attempt > 1 ? ` Attempt ${attempt}, with new words.` : '');
+  $('#examList').innerHTML = set.map((it, i) => `
+    <li class="exam-row" style="--i:${i}" data-i="${i}">
+      <span class="exam-word">${it.w.toUpperCase()}</span>
+      <div class="seg" role="group" aria-label="${it.w}">
+        <button type="button" data-v="1" aria-pressed="false">Pass</button><button type="button" data-v="0" aria-pressed="false">Fail</button>
+      </div>
+      <span class="exam-mark" aria-hidden="true"></span>
+    </li>`).join('');
+  $('#examSubmit').disabled = true;
+  $('#examResult').hidden = true;
+  $('#examList').classList.remove('dim');
+  showView('exam');
+}
+function submitExam() {
+  const st = G.state, set = currentExam();
+  const results = set.map((it, i) => examDraft[i] === it.pass);
+  const score = results.filter(Boolean).length;
+  const ok = score === set.length;
+  // A pass marks every row. A miss only reveals the COUNT, so the player still has to reason it out.
+  document.querySelectorAll('.exam-row').forEach(row => {
+    row.classList.add('graded');
+    if (ok) { row.classList.add('right'); row.querySelector('.exam-mark').textContent = '✓'; }
+  });
+  if (!ok) $('#examList').classList.add('dim');
+  const res = $('#examResult');
+  res.className = 'exam-result' + (ok ? ' ok' : '');
+  res.textContent = ok ? `${score} of ${set.length}. Rule cracked.` : `${score} of ${set.length} correct.`;
+  res.hidden = false;
+  $('#examSubmit').disabled = true; $('#examBack').disabled = true;
+
+  if (ok) {
+    st.exams.push({ ok, score }); st.log.push({ t: 'exam', ok: true, burn: 0 });
+    st.status = 'won';
+  } else {
+    const burn = Math.min(CONFIG.examPenalty, left());
+    const survives = left() >= CONFIG.examPenalty;
+    st.exams.push({ ok, score }); st.log.push({ t: 'exam', ok: false, burn });
+    st.burned += burn;
+    if (!survives) st.status = 'lost';
+  }
+  save();
+  setTimeout(() => {
+    $('#examBack').disabled = false;
+    showView('lab');
+    if (st.status === 'playing') {
+      renderAll();
+      toast(`${score} of ${set.length} correct. ${CONFIG.examPenalty} strip used. Refine your theory.`, 3200);
+    } else finish();
+  }, ok ? 1000 : 2000);
+}
+
+function finish() {
+  const st = G.state, won = st.status === 'won';
+  if (G.mode === 'daily' && !st.recorded) { recordStats(won, used()); st.recorded = true; save(); }
+  renderAll();
+  if (won) document.querySelectorAll('#lab .strip').forEach((s, i) => { s.style.setProperty('--i', i); s.classList.add('wave'); });
+  setTimeout(() => openResults(), won ? 700 : 300);
+}
+
+/* Stats (daily mode only) */
+function loadStats() { return store.get('stats', { played: 0, wins: 0, streak: 0, maxStreak: 0, dist: new Array(CONFIG.strips).fill(0), lastWin: 0, freezeWeek: -1 }); }
+
+/* STREAK FREEZE: a missed day doesn't break your streak if a freeze covers it.
+   Free players get 1 freeze per week (covers a single missed day); Premium covers any gap.
+   A freeze never protects a LOSS, only days you didn't play. Weeks count from puzzle #1. */
+const weekOf = n => Math.floor((n - 1) / 7);
+const freezeReady = (s, n) => premium || s.freezeWeek !== weekOf(n);
+function streakState(s, n) {
+  if (!s.streak || !s.lastWin) return { alive: false, missed: 0 };
+  const missed = n - 1 - s.lastWin;                       // full days skipped before puzzle n
+  if (missed <= 0) return { alive: true, missed: 0 };
+  return { alive: premium || (missed === 1 && freezeReady(s, n)), missed };
+}
+function recordStats(won, usedStrips) {
+  const s = loadStats();
+  s.played++;
+  if (won) {
+    s.wins++;
+    const st = streakState(s, G.n);
+    if (st.alive && st.missed > 0) {
+      if (!premium) s.freezeWeek = weekOf(G.n);
+      setTimeout(() => toast(`Streak freeze used for ${st.missed} missed day${st.missed > 1 ? 's' : ''}. Your streak is safe.`, 3200), 1200);
+    }
+    s.streak = st.alive ? s.streak + 1 : 1;
+    s.lastWin = G.n;
+    s.maxStreak = Math.max(s.maxStreak, s.streak);
+    s.dist[Math.min(Math.max(usedStrips, 1), CONFIG.strips) - 1]++;
+  } else s.streak = 0;
+  store.set('stats', s);
+}
+function liveStreak(s) { return streakState(s, puzzleNumberFor()).alive ? s.streak : 0; }
+function freezeLine(s) {
+  if (premium) return 'Unlimited streak freezes';
+  const today = puzzleNumberFor();
+  if (freezeReady(s, today)) return 'Streak freeze ready: covers 1 missed day this week';
+  const d = 7 - ((today - 1) % 7);
+  return `Streak freeze used. Refills in ${d} day${d > 1 ? 's' : ''}`;
+}
+
+/* Share text: spoiler-free.
+   Strip row: 🟦 passing test · 🟥 failing test · ⬛ strip burned by a failed exam
+   (the coloured squares are the only emoji: they render as a readable grid in every chat app)
+   Exam row:  one ✗ per failed attempt, ✓ for the passing one */
+function shareText() {
+  const st = G.state, won = st.status === 'won';
+  const label = G.mode === 'practice' ? 'Practice' : `No. ${G.n}${G.mode === 'archive' ? ' (archive)' : ''}`;
+  const hints = st.hints ? ` · ${st.hints} hint${st.hints > 1 ? 's' : ''}` : '';
+  const head = `${CONFIG.name.toUpperCase()} ${label} · ${won ? used() : 'X'}/${CONFIG.strips}${hints}`;
+  const trail = st.log.map(e => e.t === 'test' ? (e.p ? '🟦' : '🟥') : '⬛'.repeat(e.burn)).join('') || 'No tests. Straight to the exam.';
+  const exam = 'Exam ' + st.exams.map(x => x.ok ? '✓' : '✗').join(' ');
+  return [head, trail, exam, CONFIG.url].join('\n');
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove(); return ok;
+  }
+}
+
+/* ---------- 6. RENDERING ---------- */
+function showView(v) { $('#lab').hidden = v !== 'lab'; $('#exam').hidden = v !== 'exam'; }
+
+function stripEl(item, no, kind, animate) {
+  const el = document.createElement('div');
+  el.className = `strip ${item.pass ? 'is-pass' : 'is-fail'} kind-${kind}${animate ? ' is-new' : ''}`;
+  el.setAttribute('role', 'listitem');
+  el.setAttribute('aria-label', `${item.w}: ${item.pass ? 'passes' : 'fails'}`);
+  el.innerHTML = `<span class="strip-no">${no}</span><span class="strip-word">${esc(item.w.toUpperCase())}</span><span class="strip-dye"><span class="strip-label">${item.pass ? 'Pass' : 'Fail'}</span></span>`;
+  return el;
+}
+
+function renderAll() {
+  const { mode, n } = G;
+  $('#pLabel').textContent = (mode === 'practice' ? 'Practice lab' : mode === 'archive' ? 'Archive' : mode === 'preview' ? 'Preview' : 'Today’s rule') + ' · ' + LEVEL_NAMES[G.puzzle.rule.level];
+  $('#pNum').textContent = mode === 'practice' ? 'Practice' : 'No. ' + n;
+  $('#pDate').textContent = mode === 'practice' ? 'random rule' : fmtDate(dateOfPuzzle(n));
+  renderBanner(); renderMeter(false); renderRefs(false); renderNotes(); renderTests(false); renderControls();
+}
+
+function renderBanner() {
+  const b = $('#modeBanner');
+  if (G.mode === 'daily') { b.hidden = true; return; }
+  b.hidden = false;
+  const msg = { practice: 'Practice lab. Doesn’t affect your stats.', archive: `Archive rule No. ${G.n}. Doesn’t affect your streak.`, preview: `Dev preview of No. ${G.n}. Progress isn’t saved.` }[G.mode];
+  b.innerHTML = `<span>${msg}</span><span class="btns">${G.mode === 'practice' ? '<button class="btn small" data-act="practice">New rule</button>' : ''}<button class="btn small" data-act="today">Today</button></span>`;
+}
+
+function renderMeter(pop) {
+  const st = G.state, cells = [];
+  st.log.forEach(e => {
+    if (e.t === 'test') cells.push(e.p ? 'pass' : 'fail');
+    else for (let i = 0; i < e.burn; i++) cells.push('burn');
+  });
+  while (cells.length < CONFIG.strips) cells.push('');
+  $('#meter').innerHTML = cells.map((c, i) => `<i class="${c}${pop && i === used() - 1 ? ' pop' : ''}"></i>`).join('');
+  if (pop) setTimeout(() => $('#meter .pop')?.classList.remove('pop'), 300);
+  $('#meterLabel').textContent = `${left()} of ${CONFIG.strips} strips left`;
+}
+
+function renderRefs(animateBonus) {
+  const box = $('#refs'); box.innerHTML = '';
+  G.puzzle.samples.forEach(s => box.appendChild(stripEl(s, 'REF', 'ref', false)));
+  if (G.state.hints >= 2)
+    G.puzzle.bonus.forEach(s => box.appendChild(stripEl(s, 'HINT', 'bonus', animateBonus)));
+}
+
+/* One-line explanation of each family, shown next to it. */
+const FAMILY_NOTES = {
+  Letters: 'Which letters appear, or don’t.',
+  Count: 'Something about how many.',
+  Position: 'Where letters sit in the word.',
+  Pattern: 'How letters repeat or group.',
+  Alphabet: 'Where letters fall from A to Z.',
+  Keyboard: 'Where letters sit on a keyboard.',
+  Shape: 'How the letters look when written.'
+};
+function renderNotes() {
+  const st = G.state, r = G.puzzle.rule, box = $('#notes');
+  box.hidden = false;   // the family is always visible, so new players have a starting point
+  const lines = [`<p><b>Family</b><strong>${esc(r.family)}.</strong> <span class="fam-note">${esc(FAMILY_NOTES[r.family] || '')}</span></p>`];
+  if (st.hints >= 1) lines.push(`<p><b>Nudge</b>${esc(r.nudge)}</p>`);
+  if (st.hints >= 2) lines.push(`<p><b>Bonus</b>Two more samples were added above.</p>`);
+  box.innerHTML = lines.join('');
+}
+
+function renderTests(animateLast) {
+  const st = G.state, box = $('#tests');
+  box.innerHTML = '';
+  if (!st.tests.length && !st.graded.length) {
+    box.innerHTML = `<p class="empty">No tests yet. Type a word below to see whether it passes.</p>`;
+  }
+  st.tests.forEach((t, i) => box.appendChild(stripEl(t, String(i + 1).padStart(2, '0'), 'test', animateLast && i === st.tests.length - 1)));
+  st.graded.forEach(g => box.appendChild(stripEl(g, 'KEY', 'graded', false)));
+  $('#testsCount').textContent = st.graded.length ? `${st.tests.length} tests · ${st.graded.length} corrections` : `${st.tests.length} / ${CONFIG.strips}`;
+}
+
+function renderControls() {
+  const st = G.state, playing = st.status === 'playing';
+  $('#playControls').hidden = !playing;
+  $('#doneBox').hidden = playing;
+  if (playing) {
+    const input = $('#wordInput');
+    input.disabled = left() <= 0;
+    input.placeholder = left() <= 0 ? 'No strips left. Take the exam.' : 'Type any word';
+    const hb = $('#hintBtn');
+    const remaining = Math.max(0, hintLimit() - st.hints);
+    hb.disabled = st.hints >= MAX_HINTS;
+    hb.innerHTML = st.hints >= MAX_HINTS ? 'All hints used'
+      : remaining > 0 ? `Hint <span class="count">${remaining} left</span>`
+      : `More hints <span class="count">Premium</span>`;
+    $('#examBtn').textContent = st.exams.length ? 'Retake the exam' : 'Take the exam';
+  } else {
+    const won = st.status === 'won';
+    $('#doneBox').innerHTML = `
+      ${revealCard()}
+      <div class="actions"><button class="btn accent" data-act="share">Copy result</button><button class="btn" data-act="results">Stats</button></div>
+      ${G.mode === 'practice'
+        ? `<div class="actions"><button class="btn primary" data-act="practice">New practice rule</button></div>`
+        : `<p class="countdown">Next rule in <b data-countdown>${fmtCountdown(msToMidnight())}</b></p>`}`;
+  }
+}
+
+function revealCard() {
+  const st = G.state, won = st.status === 'won', r = G.puzzle.rule;
+  return `<div class="reveal ${won ? 'won' : 'lost'}">
+    <div class="tag">${won ? `Solved in ${used()} strip${used() === 1 ? '' : 's'}` : 'The rule was'} · ${esc(r.family)}</div>
+    <p class="rule-text">${esc(r.text)}</p>
+  </div>`;
+}
+
+/* ---------- 7. MODALS ---------- */
+const modal = $('#modal');
+function openModal(html) {
+  $('#modalBody').innerHTML = html;
+  if (!modal.open) modal.showModal();
+  $('#modalBody').scrollTop = 0;
+}
+function closeModal() { if (modal.open) modal.close(); }
+modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+modal.addEventListener('close', () => { if (!store.get('seenHelp', false)) store.set('seenHelp', true); });
+
+function openHelp() {
+  const demo = (w, p) => stripEl({ w, pass: p }, p ? '✓' : '✗', 'test', false).outerHTML;
+  openModal(`
+    <h2 class="m-title" id="modalTitle">How to play</h2>
+    <p class="m-sub">Each day has one secret rule about how words are spelled. Your job is to find it.</p>
+    <ol class="steps">
+      <li><b>Test a word.</b> Type any word, real or made-up. It shows <span style="color:var(--accent);font-weight:600">Pass</span> if it follows the rule and <span style="color:var(--fail);font-weight:600">Fail</span> if it breaks it.</li>
+      <li><b>You have ${CONFIG.strips} strips.</b> Each test uses one. You also start with 3 samples and the rule’s family, such as Keyboard or Shape.</li>
+      <li><b>Take the exam</b> when you know the rule. Mark ${CONFIG.examSize} new words as pass or fail. Get all ${CONFIG.examSize} right to win.</li>
+      <li><b>A miss costs ${CONFIG.examPenalty} strip.</b> You see how many you got right, so keep testing and try again. The fewer strips you use, the better your score.</li>
+    </ol>
+    <div class="example">
+      <div class="label">Example rule: “contains an O”</div>
+      <div class="strips">${demo('boat', true)}${demo('cat', false)}${demo('moon', true)}</div>
+    </div>
+    <p class="m-sub">Every rule can be checked from spelling alone. A new rule arrives at midnight. Monday and Tuesday are easy; Friday to Sunday are hard.</p>
+    <button class="btn primary big" data-act="close">Start testing</button>`);
+}
+
+function statsBlock() {
+  const s = loadStats();
+  const max = Math.max(1, ...s.dist);
+  const me = G.mode === 'daily' && G.state.status === 'won' ? Math.min(Math.max(used(), 1), CONFIG.strips) : -1;
+  return `
+    <div class="stats-row">
+      <div><div class="n">${s.played}</div><div class="l">Played</div></div>
+      <div><div class="n">${s.played ? Math.round(s.wins / s.played * 100) : 0}</div><div class="l">Win %</div></div>
+      <div><div class="n">${liveStreak(s)}</div><div class="l">Streak</div></div>
+      <div><div class="n">${s.maxStreak}</div><div class="l">Best streak</div></div>
+    </div>
+    <p class="freeze">${freezeLine(s)}</p>
+    <div class="h3">Strips used to crack it</div>
+    <div class="dist">${s.dist.map((c, i) => `
+      <div class="dist-row"><span>${i === 0 ? '≤1' : i + 1}</span>
+        <div class="dist-bar${i + 1 === me ? ' me' : ''}" style="width:${Math.max(7, c / max * 100)}%">${c}</div></div>`).join('')}
+    </div>`;
+}
+
+function openResults() {
+  const st = G.state, done = st.status !== 'playing', won = st.status === 'won';
+  // Title reflects how efficient the deduction was.
+  const u = used();
+  const title = !done ? 'Statistics' : !won ? 'The rule held.'
+    : u <= 2 ? 'Exceptional.' : u <= 4 ? 'Sharp deduction.' : u <= 6 ? 'Solid work.' : 'Cracked it.';
+  openModal(`
+    <h2 class="m-title" id="modalTitle">${title}</h2>
+    ${done ? revealCard() + `<div class="actions"><button class="btn accent big" data-act="share">Copy result to share</button></div>` : ''}
+    ${G.mode === 'practice' && done ? `<div class="actions"><button class="btn primary big" data-act="practice">New practice rule</button></div>` : ''}
+    ${done && G.mode === 'daily' ? lbSection('Today’s leaderboard') : ''}
+    ${done && G.mode !== 'practice' ? upsellCard() : ''}
+    ${statsBlock()}
+    <p class="countdown">Next rule in <b data-countdown>${fmtCountdown(msToMidnight())}</b></p>
+    <!-- AD SLOT #2: results screen (after the game is over). Hidden for Premium. -->
+    <div class="ad-slot rect-300" data-ad-slot="results">Advertisement placeholder<br>300 × 250</div>
+    ${!done ? upsellCard() : ''}`);
+  if (done && G.mode === 'daily') loadBoard();
+}
+
+/* Premium offer on the results screen: the natural stopping point, right after the reveal. */
+function upsellCard() {
+  return `<div class="upsell free-only">
+    <p><b>Want another rule today?</b> Premium adds unlimited practice, the full archive, a second hint on every rule, unlimited streak freezes, and no ads.</p>
+    <button class="btn big" data-act="premium">See Premium</button>
+  </div>`;
+}
+
+/* PREMIUM: placeholder UI. "Unlock Premium (demo)" only flips a local flag.
+   Before launch: set a price, then send this button to Stripe Checkout or a Payment Link. */
+function openPremium(reason) {
+  const why = { hints: 'You’ve used your free hint.', archive: 'The archive is a Premium feature.', practice: 'Practice mode is a Premium feature.' }[reason] || '';
+  openModal(`
+    <h2 class="m-title" id="modalTitle">Ruled Out Premium</h2>
+    <p class="m-sub">${why ? why + ' ' : ''}Premium is for players who want more than one rule a day.</p>
+    <ul class="perks">
+      <li><b>The full archive</b><span>Play any past rule you missed.</span></li>
+      <li><b>Unlimited practice</b><span>Random rules whenever you like. Practice never affects your stats.</span></li>
+      <li><b>A second hint on every rule</b><span>Two more samples that narrow the rule down.</span></li>
+      <li><b>Unlimited streak freezes</b><span>Miss days without losing your streak.</span></li>
+      <li><b>Themed rule packs</b><span>Coming soon.</span></li>
+      <li><b>No ads</b><span>Ad placements are removed.</span></li>
+    </ul>
+    ${premium ? `
+      <p class="m-sub">Premium is active on this device.</p>
+      <button class="btn big" data-act="lock-demo">Turn off Premium (demo)</button>` : `
+      <!-- PRICE: keep in sync with the Premium section of terms.html. -->
+      <p class="m-sub"><strong>$14.99 a year</strong>, or $1.99 a month. Renews automatically until you cancel; cancel any time. <a href="terms.html">Terms</a></p>
+      ${CONFIG.premiumOnSale ? `
+      <!-- CHECKOUT: send this button to Stripe Checkout once payments are connected. -->
+      <button class="btn accent big" data-act="unlock-demo">Unlock Premium (demo)</button>
+      <p class="demo-note">Demo only. No payment is taken.<br><button class="linkish" data-act="restore">Restore purchase</button></p>` : `
+      <p class="demo-note" style="font-size:var(--t-sm)"><strong>Premium is coming soon.</strong> It isn’t available to buy yet.</p>`}`}`);
+}
+
+function openArchive() {
+  const today = puzzleNumberFor();
+  const items = [];
+  for (let n = today - 1; n >= 1 && items.length < 365; n--) {
+    const s = store.get('day:' + n, null);
+    const icon = `<i class="dot ${!s ? '' : s.status === 'won' ? 'pass' : s.status === 'lost' ? 'fail' : 'part'}"></i>`;
+    items.push(`<button class="arch-item" data-act="play-archive" data-n="${n}"><span><b>#${n}</b> <span class="d">${fmtDate(dateOfPuzzle(n))}</span></span><span>${icon}</span></button>`);
+  }
+  const list = items.length ? items.join('') : `<p class="empty">No past rules yet. The archive grows by one rule each day.</p>`;
+  openModal(`
+    <h2 class="m-title" id="modalTitle">The archive</h2>
+    <p class="m-sub">Replay past rules, or practise on a random one. Neither affects your stats.</p>
+    <button class="btn primary big" data-act="practice">Practise a random rule</button>
+    <div class="h3">Past rules</div>
+    <div class="${premium ? '' : 'locked'}">
+      <div class="archive-list">${list}</div>
+      ${premium ? '' : `<div class="lock-overlay"><button class="btn accent" data-act="premium">Unlock with Premium</button></div>`}
+    </div>
+    <div class="h3">Rule packs</div>
+    <!-- RULE PACKS: placeholder. A pack = its own RULES array + its own storage prefix. -->
+    <div class="pack"><span>Themed sets of extra rules for Premium players.</span><small>Coming soon</small></div>`);
+}
+
+/* TIP JAR: placeholder. Point the link at a Stripe Payment Link, Ko-fi, or Buy Me a Coffee page. */
+function openTip() {
+  openModal(`
+    <h2 class="m-title" id="modalTitle">Support the game</h2>
+    <p class="m-sub">Ruled Out is made independently. Every rule is written and checked by hand, and tips pay for new ones.</p>
+    <a class="btn accent big" href="${esc(CONFIG.tipUrl)}" target="_blank" rel="noopener">Leave a tip</a>`);
+}
+
+/* ---------- LEADERBOARD ----------
+   Talks to the Worker API in worker/index.js. Only today's daily puzzle is ranked:
+   fewest strips, then fewest hints, then earliest submission.
+   Without the API (plain static hosting or a local file) it says so instead of failing silently. */
+const API = '/api';
+let lbBusy = false;
+function playerId() {
+  let id = store.get('playerId', null);
+  if (!id) {
+    id = crypto.randomUUID ? crypto.randomUUID()
+      : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+    store.set('playerId', id);
+  }
+  return id;
+}
+function lbSection(title) {
+  return `<section class="lb" aria-labelledby="lbTitle">
+    <h3 class="h3" id="lbTitle">${title}</h3>
+    <div id="lbBody"></div>
+  </section>`;
+}
+function openLeaderboard() {
+  const n = puzzleNumberFor();
+  openModal(`
+    <h2 class="m-title" id="modalTitle">Leaderboard</h2>
+    <p class="m-sub">No. ${n}, ${fmtDate(dateOfPuzzle(n))}. Ranked by fewest strips, then fewest hints, then earliest finish.</p>
+    ${lbSection('Today')}`);
+  loadBoard();
+}
+async function loadBoard() {
+  const body = $('#lbBody'); if (!body) return;
+  // Skeleton while the real request is in flight (no artificial delay).
+  body.innerHTML = `<div class="lb-skel" aria-hidden="true">${'<span></span>'.repeat(5)}</div><p class="visually-hidden" role="status">Loading the leaderboard</p>`;
+  if (!/^https?:$/.test(location.protocol)) return lbMessage('unavailable');
+  try {
+    const r = await fetch(`${API}/leaderboard?puzzle=${puzzleNumberFor()}&player=${playerId()}`, { cache: 'no-store' });
+    if (r.status === 404) return lbMessage('unavailable');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    renderBoard(await r.json());
+  } catch (e) { lbMessage('network'); }
+}
+function lbMessage(kind) {
+  const body = $('#lbBody'); if (!body) return;
+  body.innerHTML = kind === 'unavailable'
+    ? `<p class="lb-note">The leaderboard isn’t available on this copy of the site.</p>`
+    : `<p class="lb-note">Couldn’t load the leaderboard. Check your connection.</p><button class="btn small" type="button" data-act="lb-retry">Try again</button>`;
+}
+function renderBoard(data) {
+  const body = $('#lbBody'); if (!body) return;
+  const daily = G.mode === 'daily' && G.n === data.puzzle, st = G.state;
+  const canAdd = daily && st.status === 'won' && !data.me;
+  const form = canAdd ? `
+    <form class="lb-form" id="lbForm" novalidate>
+      <label for="lbName">Add your score as</label>
+      <div class="lb-row">
+        <input id="lbName" type="text" maxlength="16" autocomplete="nickname" spellcheck="false"
+               value="${esc(store.get('nickname', ''))}" placeholder="Your name" aria-describedby="lbHelp lbErr">
+        <button class="btn accent" type="submit">Add score</button>
+      </div>
+      <p class="lb-help" id="lbHelp">Shown publicly. 2 to 16 letters, numbers or spaces.</p>
+      <p class="lb-err" id="lbErr" role="alert"></p>
+    </form>` : '';
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const list = data.top.length
+    ? `<ol class="lb-list">${data.top.map(r => `
+        <li class="${data.me && data.me.rank === r.rank ? 'me' : ''}">
+          <span class="lb-rank">${r.rank}</span><span class="lb-name">${esc(r.name)}</span>
+          <span class="lb-score">${plural(r.strips, 'strip')}${r.hints ? `, ${plural(r.hints, 'hint')}` : ''}</span>
+        </li>`).join('')}</ol>`
+    : `<p class="lb-note">No one has added a score for this rule yet.</p>`;
+  let foot = `${data.total.toLocaleString()} ${data.total === 1 ? 'player' : 'players'} ranked so far.`;
+  if (data.me) foot = `You’re <b>#${data.me.rank}</b> of ${data.total.toLocaleString()}, as ${esc(data.me.name)}.`;
+  else if (daily && st.status === 'lost') foot += ' Only solved rules can be ranked.';
+  else if (daily && st.status === 'playing') foot += ' Solve today’s rule to add your score.';
+  body.innerHTML = form + list + `<p class="lb-me">${foot}</p>`;
+}
+async function submitScore(form) {
+  if (lbBusy) return;
+  const input = form.querySelector('#lbName'), err = form.querySelector('#lbErr'), btn = form.querySelector('button');
+  const name = input.value.trim().replace(/\s+/g, ' ');
+  if (!/^[A-Za-z0-9 ._-]{2,16}$/.test(name)) {
+    err.textContent = 'Use 2 to 16 letters, numbers, spaces, dots, dashes or underscores.';
+    input.setAttribute('aria-invalid', 'true'); input.focus(); return;
+  }
+  lbBusy = true; btn.disabled = true; btn.textContent = 'Adding…'; err.textContent = ''; input.removeAttribute('aria-invalid');
+  try {
+    const r = await fetch(`${API}/scores`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ puzzle: G.n, player: playerId(), name, strips: used(), hints: G.state.hints })
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      err.textContent = data.error || 'Couldn’t add your score. Try again.';
+      if (data.field === 'name') { input.setAttribute('aria-invalid', 'true'); input.focus(); }
+      return;
+    }
+    store.set('nickname', name);
+    renderBoard(data);
+    toast(`Score added. You’re #${data.me.rank} today.`);
+  } catch (e) {
+    err.textContent = 'Couldn’t reach the leaderboard. Check your connection and try again.';
+  } finally {
+    lbBusy = false;
+    if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Add score'; }
+  }
+}
+document.addEventListener('submit', e => { if (e.target.id === 'lbForm') { e.preventDefault(); submitScore(e.target); } });
+
+/* ---------- Toast & countdown ---------- */
+let toastTimer;
+function toast(msg, ms = 1900) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+}
+const bootDay = puzzleNumberFor();
+setInterval(() => {
+  const txt = fmtCountdown(msToMidnight());
+  document.querySelectorAll('[data-countdown]').forEach(el => el.textContent = txt);
+  // New day while the tab is open: move daily players to the new rule.
+  if (puzzleNumberFor() !== bootDay && G.mode === 'daily' && !modal.open) location.reload();
+}, 1000);
+
+/* ---------- Event wiring ---------- */
+function setPremium(v) {
+  premium = v; store.set('premium', v);
+  document.body.classList.toggle('is-premium', v);
+  renderControls();
+}
+/* Appearance: Auto (follows the device), Light, or Dark. */
+const THEMES = ['auto', 'light', 'dark'];
+function applyTheme() {
+  const t = store.get('theme', 'auto');
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+  $('#themeBtn').textContent = 'Appearance: ' + t[0].toUpperCase() + t.slice(1);
+}
+
+/* Mobile menu: toggles the nav; closes on Escape, outside click, or choosing an item. */
+const menuBtn = $('#menuBtn'), nav = $('#nav');
+function setMenu(open) {
+  nav.classList.toggle('open', open);
+  menuBtn.setAttribute('aria-expanded', String(open));
+  menuBtn.textContent = open ? 'Close' : 'Menu';
+}
+menuBtn.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+nav.addEventListener('click', e => { if (e.target.closest('button')) setMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { setMenu(false); menuBtn.focus(); } });
+document.addEventListener('click', e => { if (nav.classList.contains('open') && !e.target.closest('.bar')) setMenu(false); });
+
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+  if (el.tagName === 'A') e.preventDefault();
+  switch (act) {
+    case 'help': openHelp(); break;
+    case 'stats': case 'results': openResults(); break;
+    case 'premium': openPremium(); break;
+    case 'archive': openArchive(); break;
+    case 'leaderboard': openLeaderboard(); break;
+    case 'lb-retry': loadBoard(); break;
+    case 'tip': openTip(); break;
+    case 'close': closeModal(); break;
+    case 'theme': {
+      const cur = store.get('theme', 'auto');
+      store.set('theme', THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]); applyTheme(); break;
+    }
+    case 'share': {
+      const ok = await copyText(shareText());
+      toast(ok ? 'Result copied to clipboard.' : 'Couldn’t copy. Try again.');
+      break;
+    }
+    case 'unlock-demo': if (!CONFIG.premiumOnSale) break; setPremium(true); openPremium(); toast('Premium unlocked (demo)'); break;
+    case 'lock-demo': setPremium(false); openPremium(); break;
+    case 'restore': toast('Restore will check your account once payments are connected.'); break;
+    case 'practice':
+      if (!premium) return openPremium('practice');
+      closeModal(); startGame('practice', 0); break;
+    case 'play-archive':
+      if (!premium) return openPremium('archive');
+      closeModal(); startGame('archive', +el.dataset.n); break;
+    case 'today': closeModal(); startGame('daily', puzzleNumberFor()); break;
+  }
+});
+
+$('#dipForm').addEventListener('submit', e => { e.preventDefault(); dip($('#wordInput').value); });
+$('#wordInput').addEventListener('input', e => { e.target.value = e.target.value.replace(/[^a-zA-Z]/g, ''); });
+$('#hintBtn').addEventListener('click', useHint);
+$('#examBtn').addEventListener('click', openExam);
+$('#examBack').addEventListener('click', () => showView('lab'));
+$('#examSubmit').addEventListener('click', submitExam);
+$('#examList').addEventListener('click', e => {
+  const b = e.target.closest('.seg button'); if (!b) return;
+  const row = b.closest('.exam-row'); if (row.classList.contains('graded')) return;
+  examDraft[+row.dataset.i] = b.dataset.v === '1';
+  row.querySelectorAll('.seg button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+  $('#examSubmit').disabled = examDraft.some(v => v === null);
+});
+
+/* ---------- 8. BOOT ---------- */
+(function boot() {
+  applyTheme();
+  document.body.classList.toggle('is-premium', premium);
+  document.body.classList.toggle('no-ads', !CONFIG.showAds);
+  $('#tipBtn').hidden = !CONFIG.tipUrl;
+
+  // Dev helper: ?day=12 previews puzzle #12 without saving (handy for checking new rules).
+  const params = new URLSearchParams(location.search);
+  const previewDay = parseInt(params.get('day'), 10);
+  if (previewDay > 0 && CONFIG.previewHosts.includes(location.hostname)) startGame('preview', previewDay);
+  else startGame('daily', puzzleNumberFor());
+
+  if (G.state.status !== 'playing' && G.mode === 'daily') setTimeout(openResults, 400);
+  // New players: show How to play 3 seconds after the page opens (unless another popup is already up).
+  else if (!store.get('seenHelp', false)) setTimeout(() => { if (!modal.open) openHelp(); }, 3000);
+
+  // Content sanity checks for authors.
+  const repeatDay = firstRepeatDay();
+  if (repeatDay - puzzleNumberFor() < 30)
+    console.warn(`[Ruled Out] A difficulty level runs out of new rules at puzzle #${repeatDay} (${fmtDate(dateOfPuzzle(repeatDay))}). Add more rules.`);
+  RULES.forEach(r => {
+    const p = WORDS.filter(r.test).length, f = WORDS.length - p;
+    if (p < 20 || f < 20) console.warn(`[Ruled Out] rule "${r.id}" has a thin word pool: ${p} pass / ${f} fail`);
+  });
+})();
+</script>
+</body>
+</html>

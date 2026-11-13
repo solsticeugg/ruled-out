@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About Ruled Out</title>
+<meta name="description" content="Ruled Out is a daily word puzzle. Each day has one secret spelling rule. Test words against it, then pass a short exam to prove you found it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 32'%3E%3Crect x='6' y='2' width='12' height='28' rx='2' fill='%23fbfaf7' stroke='%231b1b19' stroke-width='1.6'/%3E%3Cpath d='M6 18h12v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z' fill='%231f6f5c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="page.css">
+<script>try{var t=localStorage.getItem('ruledout:v1:theme');t=t&&JSON.parse(t);if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="bar">
+    <a class="wordmark" href="./">Ruled <span>Out</span></a>
+    <a class="btn small primary" href="./">Play today’s rule</a>
+  </div>
+</header>
+
+<main>
+  <!-- Intro: copy left, a working sample on the right -->
+  <section class="section">
+    <div class="split">
+      <div>
+        <p class="eyebrow">A daily word puzzle</p>
+        <h1>Find the rule hiding in the words.</h1>
+        <p class="lede">Each day has one secret rule about how words are spelled. Test any word to see if it passes, then prove you found the rule by passing a six-word exam.</p>
+        <div class="cta">
+          <a class="btn primary" href="./">Play today’s rule</a>
+          <a class="btn" href="#how">How a day works</a>
+        </div>
+      </div>
+
+      <div aria-labelledby="demoTitle">
+        <div class="demo-label">
+          <span id="demoTitle"><strong>Try a sample rule</strong></span>
+          <span>Practice only, not saved</span>
+        </div>
+        <div class="strips" id="demoStrips" role="list" aria-live="polite"></div>
+        <form class="demo-form" id="demoForm" autocomplete="off" novalidate>
+          <label class="visually-hidden" for="demoInput">Word to test</label>
+          <input id="demoInput" type="text" maxlength="15" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Type any word" aria-describedby="demoMsg">
+          <button class="btn accent" type="submit">Test</button>
+        </form>
+        <p class="demo-msg" id="demoMsg" role="status"></p>
+        <p class="demo-reveal" id="demoReveal">Think you know it? <button type="button" id="demoShow">Show the rule</button></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how">
+    <h2>How a day works</h2>
+    <ol class="seq">
+      <li><h3>Read the clues</h3><p>You start with three sample words, each marked pass or fail, and the rule’s family, such as Keyboard or Shape.</p></li>
+      <li><h3>Test your ideas</h3><p>You have eight strips. Each word you test uses one and shows whether it follows the rule. Made-up words are allowed.</p></li>
+      <li><h3>Take the exam</h3><p>Mark six new words as pass or fail. Get all six right and you have found the rule. A miss costs one strip and tells you how many you got right.</p></li>
+      <li><h3>Share your score</h3><p>Your score is the number of strips you used. Copy a spoiler-free summary to send to friends, then come back at midnight for a new rule.</p></li>
+    </ol>
+  </section>
+
+  <section class="section">
+    <div class="split">
+      <div>
+        <h2>Fair rules, every day</h2>
+        <p>Every rule can be checked from spelling alone, so you never need trivia or a dictionary. Rules are easiest on Monday and Tuesday and hardest from Friday to Sunday.</p>
+      </div>
+      <ul class="lines">
+        <li>Everyone gets the same rule on the same date.</li>
+        <li>Your progress and streak are saved in your own browser.</li>
+        <li>No account is needed to play.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section narrow">
+    <h2>Contact</h2>
+    <p>Suggest a rule or report one that seems unfair at <a href="mailto:ruledoutsupport@gmail.com">ruledoutsupport@gmail.com</a>.</p>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Ruled Out</span>
+    <nav aria-label="Footer">
+      <a href="./">Play</a>
+      <a href="about.html" aria-current="page">About</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+/* Sample rule for the About page: "contains the letter O".
+   It is a demonstration only and is never one of the daily rules. */
+(function () {
+  var test = function (w) { return w.indexOf('o') !== -1; };
+  var box = document.getElementById('demoStrips');
+  var form = document.getElementById('demoForm');
+  var input = document.getElementById('demoInput');
+  var msg = document.getElementById('demoMsg');
+  var seen = {};
+  function add(w, animate) {
+    var pass = test(w);
+    seen[w] = true;
+    var el = document.createElement('div');
+    el.className = 'strip ' + (pass ? 'is-pass' : 'is-fail') + (animate ? ' is-new' : '');
+    el.setAttribute('role', 'listitem');
+    el.innerHTML = '<span class="strip-word"></span><span class="strip-dye">' + (pass ? 'Pass' : 'Fail') + '</span>';
+    el.firstChild.textContent = w.toUpperCase();
+    el.setAttribute('aria-label', w + ': ' + (pass ? 'passes' : 'fails'));
+    box.appendChild(el);
+  }
+  ['boat', 'cat', 'moon'].forEach(function (w) { add(w, false); });
+  input.addEventListener('input', function () { input.value = input.value.replace(/[^a-zA-Z]/g, ''); msg.textContent = ''; });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var w = input.value.trim().toLowerCase();
+    if (w.length < 2) { msg.textContent = 'Type a word with at least 2 letters.'; return; }
+    if (seen[w]) { msg.textContent = w.toUpperCase() + ' is already tested.'; return; }
+    if (box.children.length >= 9) box.removeChild(box.children[3]);   // keep the sample short
+    add(w, true);
+    input.value = '';
+  });
+  document.getElementById('demoShow').addEventListener('click', function () {
+    document.getElementById('demoReveal').textContent = 'The sample rule: the word contains the letter O. Daily rules are harder than this.';
+  });
+})();
+</script>
+</body>
+</html>
